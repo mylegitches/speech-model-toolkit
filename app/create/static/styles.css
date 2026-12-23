@@ -1,18 +1,38 @@
 /* Create tab widgets. Common styles are in /static/theme.css. */
 
 #speak-form { display: flex; flex-direction: column; gap: 1rem; }
-#text { font-size: 1.1rem; min-height: 8rem; color: var(--text); }
 #speed-value { color: var(--accent-text); font-variant-numeric: tabular-nums; }
 
-.clips { display: flex; flex-direction: column; gap: 0.75rem; }
+/* Several voices */
+#many-voices { display: flex; flex-direction: column; gap: 0.5rem; }
+.voice-list { max-height: 20rem; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); padding: 0.75rem; }
+.voice-group { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 0.85rem; }
+.voice-group .btn { padding: 0.25rem 0.6rem; font-size: 0.8rem; }
+.voice-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.1rem 0.75rem; margin-bottom: 0.75rem; }
+.voice-checks label { flex-direction: row; align-items: center; gap: 0.55rem; padding: 0.4rem 0; font-size: 0.95rem; color: var(--text); cursor: pointer; overflow-wrap: anywhere; }
+.voice-checks input { flex: none; width: 1.15rem; height: 1.15rem; padding: 0; accent-color: var(--accent-h); }
+
+/* What to say: one box per clip */
+.lines, #lines { display: flex; flex-direction: column; gap: 0.6rem; }
+.lines-title { font-size: 0.85rem; color: var(--muted); }
+.line { display: flex; gap: 0.4rem; align-items: flex-start; }
+.line textarea { flex: 1; font-size: 1.1rem; min-height: 3.2rem; }
+.line:only-child textarea { min-height: 8rem; }
+.line:only-child .btn { display: none; }
+
+/* Clips, grouped by the press of the button that made them */
+.clips { display: flex; flex-direction: column; gap: 1.5rem; }
+.batch { display: flex; flex-direction: column; gap: 0.6rem; }
+.batch + .batch { border-top: 1px solid var(--border); padding-top: 1.5rem; }
+.batch-voice { font-size: 1rem; margin-top: 0.4rem; }
 .clip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem 0.75rem; align-items: center;
   padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
 .clip-words { grid-column: 1 / -1; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.clip-voice { grid-column: 1 / -1; }
 .clip audio { width: 100%; height: 44px; }
 .clip-tools { display: flex; gap: 0.4rem; }
+.clip-error { color: var(--danger); font-size: 0.9rem; overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   #speak-btn { width: 100%; }
   .clip { grid-template-columns: minmax(0, 1fr); }
-  .clip-tools .dl-btn { flex: 1; }
+  .clip-tools .dl-btn, .batch-head .dl-btn { flex: 1; }
 }

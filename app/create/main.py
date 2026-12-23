@@ -48,14 +48,16 @@ def voice_options() -> List[Dict[str, Any]]:
     for voice in voice_catalog.scan():
         if voice.status == "error" and voice.sample_rate is None:
             continue  # no (readable) config next to the model: it can't speak
-        choice = {"id": f"{tts.MODEL_PREFIX}{voice.model_path}", "label": voice.name, "file": voice.id,
+        choice = {"id": f"{tts.MODEL_PREFIX}{voice.model_path}", "label": voice.name,
+                  "name": re.sub(r" \([^)]*\)$", "", short_name(voice.id)),  # also its folder in a .zip
                   "language": voice.language, "speakers": voice.num_speakers, "remote": False, "speedKey": voice.id}
         path = Path(voice.model_path)
         if voice_catalog.is_remote(voice.model_path):
-            choice.update(id=voice.model_path, group="Piper server", remote=True, file=voice.name)
+            choice.update(id=voice.model_path, group="Piper server", remote=True, name=voice.name)
         elif trained_dir in path.parents:
             # Same speed setting as this voice has in the Voices tab and the Test Lab
-            choice.update(group="Trained here", speedKey=path.relative_to(trained_dir).parts[0])
+            trained = path.relative_to(trained_dir).parts[0]
+            choice.update(group="Trained here", speedKey=trained, name=trained)
         elif default_dir in path.parents:
             has_default = has_default or voice.id == tts.DEFAULT_NAME
             choice.update(group="Stock", label=short_name(voice.id))
@@ -63,7 +65,7 @@ def voice_options() -> List[Dict[str, Any]]:
             choice.update(group="Added models", label=short_name(voice.id))
         choices.append(choice)
     if not has_default:
-        choices.append({"id": tts.DEFAULT_VOICE, "label": "Piper Lessac · downloads on first use", "file": tts.DEFAULT_NAME,
+        choices.append({"id": tts.DEFAULT_VOICE, "label": "Piper Lessac · downloads on first use", "name": "lessac",
                         "language": "en_US", "speakers": 1, "remote": False, "speedKey": "default", "group": "Stock"})
     return choices
 

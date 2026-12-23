@@ -1,10 +1,13 @@
-/* Create: any voice + any words = a clip to play and download. API: app/create/main.py */
+/* Create: any voices × any sentences = clips to play and download. API: app/create/main.py */
 
 const $ = (sel) => document.querySelector(sel);
-const MAX_CLIPS = 30;
+const GROUPS = ['Trained here', 'Added models', 'Piper server', 'Stock'];
+const MAX_CLIPS = 300;  // in one go, and kept on the page
 
 let options = { voices: [], allowDownloads: true, maxText: 5000 };
-let clipCount = 0;
+let picked = new Set(rememberedList('smt.create.voices'));  // voice ids, for "Several voices"
+let running = false;
+let stopped = false;
 
 function remembered(key, value) {
   try {
@@ -14,30 +17,101 @@ function remembered(key, value) {
   return '';
 }
 
+function rememberedList(key) {
+  try {
+    const list = JSON.parse(remembered(key));
+    return Array.isArray(list) ? list.map(String) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
 function currentVoice() {
   return options.voices.find((v) => v.id === $('#voice-select').value);
 }
 
-// ---- Choices ----------------------------------------------------------------------
+/** The voices to speak with, in the order they're listed. */
+function chosenVoices() {
+  if (!$('#multi').checked) return [currentVoice()].filter(Boolean);
+  return GROUPS.flatMap((g) => options.voices.filter((v) => v.group === g && picked.has(v.id)));
+}
+
+function plural(n, word) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+// ---- Voices -----------------------------------------------------------------------
 
 async function loadOptions() {
   options = await SMT.request('api/options');
   const select = $('#voice-select');
   const keep = select.value || remembered('smt.create.voice');
   select.innerHTML = '';
-  for (const group of ['Trained here', 'Added models', 'Piper server', 'Stock']) {
+  $('#voice-list').innerHTML = '';
+  for (const group of GROUPS) {
     const voices = options.voices.filter((v) => v.group === group);
     if (!voices.length) continue;
     const box = document.createElement('optgroup');
     box.label = group;
     voices.forEach((v) => box.append(new Option(v.label, v.id)));
     select.append(box);
+    $('#voice-list').append(...voiceChecks(group, voices));
   }
   if (options.voices.some((v) => v.id === keep)) select.value = keep;
-  $('#text').maxLength = options.maxText;
+  document.querySelectorAll('#lines textarea').forEach((t) => { t.maxLength = options.maxText; });
   document.querySelectorAll('.dl-btn').forEach((b) => b.classList.toggle('hidden', !options.allowDownloads));
   document.querySelectorAll('.clip audio').forEach((a) => SMT.applyDownloads(a, options.allowDownloads));
   showVoice();
+  showPlan();
+}
+
+function voiceChecks(group, voices) {
+  const head = document.createElement('div');
+  head.className = 'voice-group';
+  head.innerHTML = '<span></span><button type="button" class="btn btn--ghost">Select all</button>';
+  head.querySelector('span').textContent = group;
+  const checks = document.createElement('div');
+  checks.className = 'voice-checks';
+  for (const voice of voices) {
+    const label = document.createElement('label');
+    const tick = document.createElement('input');
+    tick.type = 'checkbox';
+    tick.checked = picked.has(voice.id);
+    tick.addEventListener('change', () => pick([voice.id], tick.checked));
+    label.append(tick, voice.label);
+    label.dataset.voice = voice.id;
+    checks.append(label);
+  }
+  head.querySelector('button').addEventListener('click', () => pick(voices.map((v) => v.id), true));
+  return [head, checks];
+}
+
+function pick(ids, on) {
+  ids.forEach((id) => (on ? picked.add(id) : picked.delete(id)));
+  remembered('smt.create.voices', JSON.stringify([...picked]));
+  document.querySelectorAll('.voice-checks label').forEach((label) => {
+    label.querySelector('input').checked = picked.has(label.dataset.voice);
+  });
+  showPlan();
+}
+
+$('#pick-none').addEventListener('click', () => pick([...picked], false));
+
+$('#multi').checked = remembered('smt.create.multi') === '1';
+$('#multi').addEventListener('change', (e) => {
+  remembered('smt.create.multi', e.target.checked ? '1' : '0');
+  if (e.target.checked && !chosenVoices().length && currentVoice()) pick([currentVoice().id], true);
+  showPlan();
+});
+
+/** Kept per voice, under the same key as the Voices tab and the Test Lab. */
+function speedOf(voice) {
+  return Number(remembered(`speed:${voice.speedKey}`)) || 100;
+}
+
+function speakerOf(voice) {
+  const saved = Number(remembered(`smt.create.speaker:${voice.id}`)) || 0;
+  return saved < voice.speakers ? saved : 0;
 }
 
 /** The chosen voice's own settings: its speakers and its remembered speed. */
@@ -45,15 +119,12 @@ function showVoice() {
   const voice = currentVoice();
   if (!voice) return;
   const speakers = $('#speaker-select');
-  const keep = speakers.dataset.voice === voice.id ? speakers.value : '0';
-  speakers.dataset.voice = voice.id;
   speakers.innerHTML = '';
   for (let i = 0; i < voice.speakers; i += 1) speakers.add(new Option(`Speaker ${i + 1}`, String(i)));
-  speakers.value = keep;
+  speakers.value = String(speakerOf(voice));
   $('#speaker-field').classList.toggle('hidden', voice.speakers < 2);
   $('#speed-field').classList.toggle('hidden', voice.remote);  // a Piper server has its own speed
-  // Same key as the Voices tab and the Test Lab, so a voice has one speed everywhere
-  $('#speed').value = Number(remembered(`speed:${voice.speedKey}`)) || 100;
+  $('#speed').value = speedOf(voice);
   $('#speed-value').textContent = `${$('#speed').value}%`;
 }
 
@@ -62,96 +133,280 @@ $('#voice-select').addEventListener('change', (e) => {
   showVoice();
 });
 
+$('#speaker-select').addEventListener('change', (e) => {
+  if (currentVoice()) remembered(`smt.create.speaker:${currentVoice().id}`, e.target.value);
+});
+
 $('#speed').addEventListener('input', (e) => {
   $('#speed-value').textContent = `${e.target.value}%`;
   if (currentVoice()) remembered(`speed:${currentVoice().speedKey}`, e.target.value);
 });
 
-$('#text').value = remembered('smt.create.text');
-$('#text').addEventListener('input', (e) => remembered('smt.create.text', e.target.value));
-$('#text').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#speak-form').requestSubmit(); }
+// ---- What to say ------------------------------------------------------------------
+
+function texts() {
+  return [...document.querySelectorAll('#lines textarea')].map((t) => t.value.trim()).filter(Boolean);
+}
+
+function addLine(text = '', after = null) {
+  const line = document.createElement('div');
+  line.className = 'line';
+  line.innerHTML = `
+    <textarea rows="2" placeholder="Type anything…" aria-label="What to say"></textarea>
+    <button type="button" class="btn btn--ghost" aria-label="Remove">✕</button>`;
+  const box = line.querySelector('textarea');
+  box.value = text;
+  box.maxLength = options.maxText;
+  box.addEventListener('input', textsChanged);
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#speak-form').requestSubmit(); }
+  });
+  line.querySelector('button').addEventListener('click', () => { line.remove(); textsChanged(); });
+  if (after) after.after(line);
+  else $('#lines').append(line);
+  return line;
+}
+
+function textsChanged() {
+  remembered('smt.create.texts', JSON.stringify([...document.querySelectorAll('#lines textarea')].map((t) => t.value)));
+  showPlan();
+}
+
+/** Several lines typed or pasted in one box. */
+function boxLines(box) {
+  return box.value.split('\n').map((l) => l.trim()).filter(Boolean);
+}
+
+$('#add-line').addEventListener('click', () => {
+  addLine().querySelector('textarea').focus();
+  textsChanged();
 });
+
+$('#split-lines').addEventListener('click', () => {
+  for (const line of [...$('#lines').children]) {
+    const [first, ...rest] = boxLines(line.querySelector('textarea'));
+    if (!rest.length) continue;
+    line.querySelector('textarea').value = first;
+    rest.reduce((last, text) => addLine(text, last), line);
+  }
+  textsChanged();
+});
+
+/** The button says what it will make. */
+function showPlan() {
+  const many = $('#multi').checked;
+  const count = chosenVoices().length * texts().length;
+  $('#one-voice').classList.toggle('hidden', many);
+  $('#many-voices').classList.toggle('hidden', !many);
+  $('#picked-count').textContent = `${plural(chosenVoices().length, 'voice')} selected`;
+  $('#speak-btn').textContent = count > 1 ? `▶ Make ${count} clips` : '▶ Speak';
+  $('#split-lines').classList.toggle('hidden',
+    ![...document.querySelectorAll('#lines textarea')].some((t) => boxLines(t).length > 1));
+}
+
+const savedTexts = rememberedList('smt.create.texts');
+(savedTexts.length ? savedTexts : [remembered('smt.create.text')]).forEach((text) => addLine(text));
 
 // ---- Speak ------------------------------------------------------------------------
 
 $('#speak-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const voice = currentVoice();
-  const text = $('#text').value.trim();
-  if (!voice || $('#speak-btn').disabled) return;
-  if (!text) {
-    $('#status').textContent = 'Type something first.';
-    $('#text').focus();
-    return;
-  }
-  const audio = document.createElement('audio');
-  SMT.unlockAudio(audio);  // phones: in the tap, before any await
+  if (running) return;
+  const voices = chosenVoices();
+  const words = texts();
+  const total = voices.length * words.length;
+  const problem = !voices.length ? 'Pick at least one voice.'
+    : !words.length ? 'Type something first.'
+      : total > MAX_CLIPS ? `That's ${total} clips; ${MAX_CLIPS} at most in one go.` : '';
+  $('#status').textContent = problem;
+  if (problem) return;
+
+  const firstAudio = document.createElement('audio');
+  SMT.unlockAudio(firstAudio);  // phones: in the tap, before any await
+  running = true;
+  stopped = false;
   $('#speak-btn').disabled = true;
-  $('#status').textContent = 'Making the clip…';
+  $('#stop-btn').classList.toggle('hidden', total < 2);
+  SMT.keepAwake(true);
+  const batch = newBatch(voices, words);
+  let done = 0;
+  let failed = 0;
   try {
-    const wav = await SMT.request('api/speak', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ voice: voice.id, text, speed: Number($('#speed').value), speaker: Number($('#speaker-select').value) || 0 }),
-    });
-    $('#status').textContent = '';
-    await addClip(audio, wav, voice, text);
-  } catch (err) {
-    $('#status').textContent = '';
-    SMT.showError(err.message);
+    for (const voice of voices) {
+      for (const text of words) {
+        if (stopped) break;
+        done += 1;
+        $('#status').textContent = total > 1 ? `Making clip ${done} of ${total}: ${voice.name}…` : 'Making the clip…';
+        try {
+          const wav = await SMT.request('api/speak', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ voice: voice.id, text, speed: speedOf(voice), speaker: speakerOf(voice) }),
+          });
+          await batch.add(total === 1 ? firstAudio : document.createElement('audio'), wav, voice, text);
+          if (total === 1) firstAudio.play().catch(() => { /* the browser wants another tap: the player is right there */ });
+        } catch (err) {
+          failed += 1;
+          if (total === 1) SMT.showError(err.message);
+          else batch.addError(voice, text, err.message);
+        }
+      }
+    }
+    $('#status').textContent = failed && total > 1 ? `${plural(failed, 'clip')} failed; see below.`
+      : stopped ? 'Stopped.' : total > 1 ? 'Done.' : '';
   } finally {
+    batch.finish();
+    running = false;
     $('#speak-btn').disabled = false;
+    $('#stop-btn').classList.add('hidden');
+    SMT.keepAwake(false);
   }
 });
 
-/** tony-hello-there-how-are-3.wav */
-function fileName(voice, text) {
-  const slug = (s) => s.toLowerCase().replace(/<[^>]*>/g, ' ').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
-  const name = slug(voice.file.replace(/^[a-z]{2}_[A-Z]{2}-/, '').replace(/-(x_low|low|medium|high)$/, ''));
-  return `${[name, slug(text).split('-').slice(0, 5).join('-').slice(0, 60), clipCount].filter(Boolean).join('-')}.wav`;
+$('#stop-btn').addEventListener('click', () => {
+  stopped = true;
+  $('#status').textContent = 'Stopping after this clip…';
+});
+
+// ---- Clips ------------------------------------------------------------------------
+
+function download(href, name) {
+  const link = document.createElement('a');
+  link.href = href;
+  link.download = name;
+  link.click();
 }
 
-async function addClip(audio, wav, voice, text) {
-  clipCount += 1;
-  const url = URL.createObjectURL(wav);
-  const clip = document.createElement('div');
-  clip.className = 'clip';
-  clip.innerHTML = `
-    <p class="clip-words"></p>
-    <p class="clip-voice hint"></p>
-    <div class="clip-tools">
-      <a class="btn btn--secondary dl-btn">⬇ Download</a>
-      <button type="button" class="btn btn--ghost" aria-label="Remove clip">✕</button>
+function stamp(d = new Date()) {
+  const two = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
+}
+
+/** The clips from one press of the button: a heading per voice, and one .zip with a folder per voice. */
+function newBatch(voices, words) {
+  const el = document.createElement('div');
+  el.className = 'batch';
+  el.innerHTML = `
+    <div class="batch-head row">
+      <strong class="grow"></strong>
+      <button type="button" class="btn btn--primary dl-btn" disabled>⬇ Download all (.zip)</button>
+      <button type="button" class="btn btn--ghost" aria-label="Remove these clips">✕</button>
     </div>`;
-  clip.querySelector('.clip-words').textContent = text;
-  clip.querySelector('.clip-voice').textContent = voice.label;
-  const download = clip.querySelector('.dl-btn');
-  download.href = url;
-  download.download = fileName(voice, text);
-  download.classList.toggle('hidden', !options.allowDownloads);
-  clip.querySelector('button').addEventListener('click', () => removeClip(clip));
+  el.querySelector('strong').textContent = `${plural(words.length, 'sentence')} × ${plural(voices.length, 'voice')}`;
+  const single = voices.length * words.length === 1;
+  const zipBtn = el.querySelector('.dl-btn');
+  if (single) el.querySelector('.batch-head').remove();
+  else {
+    zipBtn.classList.toggle('hidden', !options.allowDownloads);
+    el.querySelector('.batch-head .btn--ghost').addEventListener('click', () => {
+      stopped = stopped || !zipBtn.dataset.ready;
+      removeBatch(el);
+    });
+  }
 
-  audio.controls = true;
-  audio.src = url;
-  SMT.applyDownloads(audio, options.allowDownloads);
-  audio.addEventListener('play', () => {  // one clip at a time
-    document.querySelectorAll('.clip audio').forEach((other) => { if (other !== audio) other.pause(); });
+  const folders = new Map();  // voice id -> { folder, names used in it, its element }
+  const usedFolders = new Set();
+  const files = new Map();    // clip element -> { path, blob }
+  const stampedName = `clips ${stamp()}.zip`;
+
+  function folderFor(voice) {
+    if (!folders.has(voice.id)) {
+      const box = document.createElement('div');
+      box.className = 'batch';
+      box.innerHTML = '<h3 class="batch-voice"></h3>';
+      box.querySelector('h3').textContent = voice.label;
+      el.append(box);
+      folders.set(voice.id, { folder: ClipFiles.unique(ClipFiles.safeName(voice.name) || 'voice', usedFolders), names: new Set(), box });
+    }
+    return folders.get(voice.id);
+  }
+
+  function row(voice, text) {
+    const clip = document.createElement('div');
+    clip.className = 'clip';
+    clip.innerHTML = '<p class="clip-words"></p>';
+    clip.querySelector('.clip-words').textContent = text;
+    folderFor(voice).box.append(clip);
+    return clip;
+  }
+
+  async function add(audio, wav, voice, text) {
+    const clip = row(voice, text);
+    const { folder, names } = folderFor(voice);
+    const name = `${ClipFiles.unique(ClipFiles.clipName(text), names)}.wav`;
+    files.set(clip, { path: `${folder}/${name}`, blob: wav });
+    clip.insertAdjacentHTML('beforeend', `
+      <div class="clip-tools">
+        <button type="button" class="btn btn--secondary dl-btn">⬇ Download</button>
+        <button type="button" class="btn btn--ghost" aria-label="Remove clip">✕</button>
+      </div>`);
+    audio.controls = true;
+    audio.src = URL.createObjectURL(wav);
+    SMT.applyDownloads(audio, options.allowDownloads);
+    audio.addEventListener('play', () => {  // one clip at a time
+      document.querySelectorAll('.clip audio').forEach((other) => { if (other !== audio) other.pause(); });
+    });
+    clip.querySelector('.clip-tools').before(audio);
+    const save = clip.querySelector('.dl-btn');
+    save.classList.toggle('hidden', !options.allowDownloads);
+    save.addEventListener('click', () => download(audio.src, name));
+    clip.querySelector('.btn--ghost').addEventListener('click', () => {
+      release(clip);
+      files.delete(clip);
+      const { box } = folderFor(voice);
+      clip.remove();
+      if (!box.querySelector('.clip')) box.remove();
+      if (!el.querySelector('.clip') && !running) removeBatch(el);
+      zipBtn.disabled = !zipBtn.dataset.ready || !files.size;
+    });
+    await SMT.applyOutput(audio);
+  }
+
+  function addError(voice, text, message) {
+    const error = document.createElement('p');
+    error.className = 'clip-error';
+    error.textContent = `Failed: ${message}`;
+    row(voice, text).append(error);
+  }
+
+  /** All clips are made: the .zip can be downloaded. */
+  function finish() {
+    zipBtn.dataset.ready = '1';
+    zipBtn.disabled = !files.size;
+    if (!el.querySelector('.clip')) removeBatch(el);
+    let kept = 0;  // the oldest go when there are too many
+    for (const old of [...$('#clips').children]) {
+      kept += old.querySelectorAll('.clip').length;
+      if (kept > MAX_CLIPS && old !== el) removeBatch(old);
+    }
+  }
+
+  zipBtn.addEventListener('click', async () => {
+    zipBtn.disabled = true;
+    try {
+      const url = URL.createObjectURL(await ClipFiles.zip([...files.values()]));
+      download(url, stampedName);
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } finally {
+      zipBtn.disabled = !files.size;
+    }
   });
-  clip.querySelector('.clip-tools').before(audio);
-  $('#clips').prepend(clip);
-  $('#clips-card').classList.remove('hidden');
-  while ($('#clips').children.length > MAX_CLIPS) removeClip($('#clips').lastElementChild);
 
-  await SMT.applyOutput(audio);
-  audio.play().catch(() => { /* the browser wants another tap: the player is right there */ });
+  $('#clips').prepend(el);
+  $('#clips-card').classList.remove('hidden');
+  return { add, addError, finish };
 }
 
-function removeClip(clip) {
+function release(clip) {
   const audio = clip.querySelector('audio');
+  if (!audio) return;
   audio.pause();
   URL.revokeObjectURL(audio.src);
-  clip.remove();
+}
+
+function removeBatch(el) {
+  el.querySelectorAll('.clip').forEach(release);
+  el.remove();
   $('#clips-card').classList.toggle('hidden', !$('#clips').children.length);
 }
 

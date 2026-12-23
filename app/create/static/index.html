@@ -18,7 +18,9 @@
 
     <section class="card">
       <form id="speak-form">
-        <div class="grid">
+        <label class="switch"><input type="checkbox" id="multi" /><span>Several voices at once</span></label>
+
+        <div id="one-voice" class="grid">
           <label>Voice
             <select id="voice-select"></select>
           </label>
@@ -29,14 +31,31 @@
             <input id="speed" type="range" min="60" max="130" step="5" value="100" />
           </label>
         </div>
-        <label>What should it say?
-          <textarea id="text" rows="5" placeholder="Type anything…"></textarea>
-        </label>
+
+        <div id="many-voices" class="hidden">
+          <div class="row">
+            <strong id="picked-count" class="grow"></strong>
+            <button type="button" id="pick-none" class="btn btn--ghost">Clear</button>
+          </div>
+          <div id="voice-list" class="voice-list"></div>
+          <p class="hint">Each voice speaks at its own speed, as set with this switch off.</p>
+        </div>
+
+        <div class="lines">
+          <span class="lines-title">What should it say?</span>
+          <div id="lines"></div>
+          <div class="row">
+            <button type="button" id="add-line" class="btn btn--secondary">＋ Add another clip</button>
+            <button type="button" id="split-lines" class="btn btn--secondary hidden">Make each line its own clip</button>
+          </div>
+        </div>
+
         <div class="row">
           <button type="submit" id="speak-btn" class="btn btn--primary btn--big">▶ Speak</button>
+          <button type="button" id="stop-btn" class="btn btn--secondary hidden">Stop</button>
           <span id="status" class="hint" role="status"></span>
         </div>
-        <p class="hint">Tip: <code>&lt;break time="1s"/&gt;</code> adds a one-second pause.</p>
+        <p class="hint">Tip: <code>&lt;break time="1s"/&gt;</code> adds a one-second pause. To add many clips, paste a list with one sentence per line.</p>
       </form>
     </section>
 
@@ -48,6 +67,7 @@
   </div>
 
   <script src="../static/audio-prefs.js"></script>
+  <script src="static/files.js"></script>
   <script src="static/app.js"></script>
 </body>
 </html>

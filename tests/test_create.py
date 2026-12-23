@@ -30,7 +30,7 @@ def client(monkeypatch):
 def test_added_models_are_listed_and_speak(client):
     c, model, spoken = client
     voices = c.get("/api/options").json()["voices"]
-    glados = next(v for v in voices if v["file"] == "en_US-glados-high")
+    glados = next(v for v in voices if v["name"] == "glados")
     assert glados["group"] == "Added models" and glados["speakers"] == 3
     assert glados["label"] == "glados (high)" and create.short_name("adam_1150") == "adam 1150"
     assert any(v["group"] == "Stock" for v in voices)
