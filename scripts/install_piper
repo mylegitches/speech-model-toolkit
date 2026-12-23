@@ -10,6 +10,8 @@ set -euo pipefail
 python="$1"
 piper_dir="$2"
 piper_ref="${PIPER_REF:-5b355b110aecf3de8f4e000ede1ce06831acff35}"
+# Known-good versions: a new release of any dependency can't break the build or the training
+export PIP_CONSTRAINT="$(cd "$(dirname "$0")" && pwd)/piper-constraints.txt"
 
 if [ ! -d "${piper_dir}/.git" ]; then
     git clone --filter=blob:none https://github.com/OHF-Voice/piper1-gpl.git "${piper_dir}"
@@ -22,7 +24,8 @@ git checkout --detach FETCH_HEAD
 # piper1-gpl needs CMake >= 3.26; distro packages (e.g. Debian bookworm: 3.25)
 # can be older, so use the PyPI build, which lands first on PATH.
 "${python}" -m pip install --upgrade pip wheel setuptools scikit-build cython 'cmake>=3.26,<4' ninja
-"${python}" -m pip install -e '.[train]'
+# Built with the tools just installed; an isolated build would fetch the newest ones
+"${python}" -m pip install --no-build-isolation -e '.[train]'
 # onnx export dependencies missing from piper1-gpl's [train] extras
 "${python}" -m pip install onnx onnxscript
 

@@ -38,7 +38,7 @@ ENV PIP_DEFAULT_TIMEOUT=120 \
 # ── Voice: piper1-gpl training ──────────────────────────────────────────────
 # Its torch wheel includes CUDA; the GPU is used when the container is started
 # with GPU access (see docker-compose.yml).
-COPY scripts/install_piper /tmp/install_piper
+COPY scripts/install_piper scripts/piper-constraints.txt /tmp/
 RUN python3 -m venv /opt/piper-venv \
     && /tmp/install_piper /opt/piper-venv/bin/python3 /opt/piper1-gpl \
     && rm -rf /root/.cache
