@@ -1,6 +1,6 @@
 /* Create tab widgets. Common styles are in /static/theme.css. */
 
-#speak-form { display: flex; flex-direction: column; gap: 1rem; }
+#speak-form, #ask-form { display: flex; flex-direction: column; gap: 1rem; }
 #speed-value { color: var(--accent-text); font-variant-numeric: tabular-nums; }
 
 /* Several voices */

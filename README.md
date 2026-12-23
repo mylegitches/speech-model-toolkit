@@ -106,7 +106,7 @@ Voices are trained with piper1-gpl, the current Piper, which is what Home Assist
 
 ## Create tab
 
-Pick any voice, type something and press **Speak** (or Ctrl+Enter); each clip stays on the page to replay or **Download** as a `.wav`. Switch on **Several voices at once** and add more sentences to get a clip of every sentence in every voice, and download them as one `.zip` with a folder per voice. The list has the newest version of every voice trained here, every model in `data/agents/models` (including those uploaded in the Voice Room) and the stock voice. `<break time="1s"/>` tags and the pauses set in Test Lab → Pauses apply.
+Pick any voice, type something and press **Speak** (or Ctrl+Enter); each clip stays on the page to replay or **Download** as a `.wav`. Switch on **Several voices at once** and add more sentences to get a clip of every sentence in every voice, and download them as one `.zip` with a folder per voice. Or use **Ask for clips**: describe what you want ("10 soundboard clips with all voices for…") and the AI connection writes the lines, picks the voices and makes them. The list has the newest version of every voice trained here, every model in `data/agents/models` (including those uploaded in the Voice Room) and the stock voice. `<break time="1s"/>` tags and the pauses set in Test Lab → Pauses apply.
 
 ## Test Lab tab
 

@@ -17,6 +17,21 @@
     </header>
 
     <section class="card">
+      <h2>Ask for clips</h2>
+      <form id="ask-form">
+        <label>Say what you want; the AI writes the lines, picks the voices and makes the clips.
+          <textarea id="ask" rows="3" maxlength="4000" placeholder="Make 10 soundboard clips with all voices for a heist game: ask people to join my team, watch my back, hit the bar…"></textarea>
+        </label>
+        <div class="row">
+          <button type="submit" id="ask-btn" class="btn btn--primary">Make them</button>
+          <span id="ask-status" class="hint grow" role="status"></span>
+        </div>
+        <p id="ask-no-ai" class="hint hidden">This needs an AI connection: add one in <a href="../#settings" target="_top">Settings</a>.</p>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Or do it yourself</h2>
       <form id="speak-form">
         <label class="switch"><input type="checkbox" id="multi" /><span>Several voices at once</span></label>
 

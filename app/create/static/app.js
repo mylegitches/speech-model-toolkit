@@ -7,6 +7,7 @@ const MAX_CLIPS = 300;  // in one go, and kept on the page
 let options = { voices: [], allowDownloads: true, maxText: 5000 };
 let picked = new Set(rememberedList('smt.create.voices'));  // voice ids, for "Several voices"
 let running = false;
+let asking = false;
 let stopped = false;
 
 function remembered(key, value) {
@@ -61,6 +62,8 @@ async function loadOptions() {
   document.querySelectorAll('#lines textarea').forEach((t) => { t.maxLength = options.maxText; });
   document.querySelectorAll('.dl-btn').forEach((b) => b.classList.toggle('hidden', !options.allowDownloads));
   document.querySelectorAll('.clip audio').forEach((a) => SMT.applyDownloads(a, options.allowDownloads));
+  $('#ask-no-ai').classList.toggle('hidden', options.ai);
+  $('#ask-btn').disabled = !options.ai || asking || running;
   showVoice();
   showPlan();
 }
@@ -207,11 +210,63 @@ function showPlan() {
 const savedTexts = rememberedList('smt.create.texts');
 (savedTexts.length ? savedTexts : [remembered('smt.create.text')]).forEach((text) => addLine(text));
 
+// ---- Ask for clips ----------------------------------------------------------------
+
+$('#ask').value = remembered('smt.create.ask');
+$('#ask').addEventListener('input', (e) => remembered('smt.create.ask', e.target.value));
+
+$('#ask-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const request = $('#ask').value.trim();
+  if (asking || running) return;
+  if (!request) {
+    $('#ask-status').textContent = 'Say what clips you want first.';
+    return;
+  }
+  asking = true;
+  $('#ask-btn').disabled = true;
+  $('#speak-btn').disabled = true;
+  $('#ask-status').textContent = 'Writing the lines… this can take a minute.';
+  try {
+    const plan = await SMT.request('api/plan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ request, sentences: texts() }),
+    });
+    fillIn(plan);
+    const total = plan.voices.length * plan.sentences.length;
+    $('#ask-status').textContent = `${plan.note} ${plural(plan.sentences.length, 'sentence')} × ${plural(plan.voices.length, 'voice')} = ${plural(total, 'clip')}, filled in below.`.trim();
+    $('#speak-btn').disabled = false;
+    $('#speak-form').requestSubmit();  // makes them, with the same limit, progress and Stop
+    $('#speak-btn').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  } catch (err) {
+    $('#ask-status').textContent = '';
+    SMT.showError(err.message);
+  } finally {
+    asking = false;
+    if (!running) {
+      $('#ask-btn').disabled = !options.ai;
+      $('#speak-btn').disabled = false;
+    }
+  }
+});
+
+/** Put the AI's voices and sentences in the form, to change or make again. */
+function fillIn(plan) {
+  $('#multi').checked = true;
+  remembered('smt.create.multi', '1');
+  pick([...picked], false);
+  pick(plan.voices, true);
+  $('#lines').innerHTML = '';
+  plan.sentences.forEach((text) => addLine(text));
+  textsChanged();
+}
+
 // ---- Speak ------------------------------------------------------------------------
 
 $('#speak-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (running) return;
+  if (running || $('#speak-btn').disabled) return;
   const voices = chosenVoices();
   const words = texts();
   const total = voices.length * words.length;
@@ -225,6 +280,7 @@ $('#speak-form').addEventListener('submit', async (e) => {
   SMT.unlockAudio(firstAudio);  // phones: in the tap, before any await
   running = true;
   stopped = false;
+  $('#ask-btn').disabled = true;
   $('#speak-btn').disabled = true;
   $('#stop-btn').classList.toggle('hidden', total < 2);
   SMT.keepAwake(true);
@@ -257,6 +313,7 @@ $('#speak-form').addEventListener('submit', async (e) => {
   } finally {
     batch.finish();
     running = false;
+    $('#ask-btn').disabled = !options.ai;
     $('#speak-btn').disabled = false;
     $('#stop-btn').classList.add('hidden');
     SMT.keepAwake(false);

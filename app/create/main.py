@@ -20,6 +20,7 @@ from .. import errors
 from ..agents.voice_catalog import voice_catalog
 from ..lab import tts
 from ..settings import store as settings_store
+from . import agent
 
 _DIR = Path(__file__).parent
 _LOGGER = logging.getLogger(__name__)
@@ -45,7 +46,9 @@ def voice_options() -> List[Dict[str, Any]]:
     default_dir = voice_catalog.settings.default_voices_dir.resolve()
     choices: List[Dict[str, Any]] = []
     has_default = False
-    for voice in voice_catalog.scan():
+    voices = voice_catalog.scan()
+    trained_ids = {v.id for v in voices if trained_dir in Path(v.model_path).parents}
+    for voice in voices:
         if voice.status == "error" and voice.sample_rate is None:
             continue  # no (readable) config next to the model: it can't speak
         choice = {"id": f"{tts.MODEL_PREFIX}{voice.model_path}", "label": voice.name,
@@ -62,7 +65,7 @@ def voice_options() -> List[Dict[str, Any]]:
             has_default = has_default or voice.id == tts.DEFAULT_NAME
             choice.update(group="Stock", label=short_name(voice.id))
         else:
-            choice.update(group="Added models", label=short_name(voice.id))
+            choice.update(group="Added models", label=short_name(voice.id), copy=voice.id in trained_ids)
         choices.append(choice)
     if not has_default:
         choices.append({"id": tts.DEFAULT_VOICE, "label": "Piper Lessac · downloads on first use", "name": "lessac",
@@ -76,7 +79,22 @@ async def api_options() -> Dict[str, Any]:
         "voices": await asyncio.to_thread(voice_options),
         "allowDownloads": settings_store.load()["audio"]["allowDownloads"],
         "maxText": MAX_TEXT,
+        "ai": settings_store.active_connection(settings_store.load()) is not None,
     }
+
+
+class PlanRequest(BaseModel):
+    request: str
+    sentences: List[str] = []  # what's in the form now, for "add 5 more" or "make them ruder"
+
+
+@app.post("/api/plan")
+async def api_plan(body: PlanRequest) -> Dict[str, Any]:
+    """A request in plain words → the voices and sentences to make clips of."""
+    request = body.request.strip()[:4000]
+    if not request:
+        raise ValueError("Say what clips you want")
+    return await agent.plan(request, await asyncio.to_thread(voice_options), body.sentences[:agent.MAX_SENTENCES])
 
 
 class SpeakRequest(BaseModel):

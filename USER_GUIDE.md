@@ -240,6 +240,8 @@ The **Create** tab turns any words into a clip.
 2. Type what it should say and press **▶ Speak** (or Ctrl+Enter). **Speed** is remembered per voice.
 3. Each clip appears below: replay it, or **⬇ Download** it as a `.wav`. Clips stay until you reload the page.
 
+**Ask for clips:** describe what you want, for example *"Make 10 soundboard clips with all voices for a heist game: ask people to join my team, watch my back, hit the bar or the pharmacy"*, and press **Make them**. The AI (from Settings → AI connections) writes the lines and picks the voices, fills in the form below and makes the clips. Change any line and make them again, or ask for a change, such as *"make them ruder"* or *"add 5 more"*. "All voices" means your own, without the stock voice or second copies.
+
 **Many clips at once:** switch on **Several voices at once** and tick the voices, and use **＋ Add another clip** for more sentences (or paste a list and press **Make each line its own clip**). Every sentence is spoken by every voice you ticked, each at its own speed, up to 300 clips in one go; **Stop** keeps what's done so far. **⬇ Download all (.zip)** has one folder per voice. Files are named after the first 20 characters of the sentence; sentences that start the same get a number.
 
 Pauses set in Test Lab → Pauses and `<break time="1s"/>` tags work here too.
