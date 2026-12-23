@@ -72,6 +72,7 @@ At most 300 clips (sentences × voices) per library. Libraries are made one at a
 | | |
 |---|---|
 | `GET /voices` | The characters that can speak; `inAll` ones are used for "all voices" |
+| `POST /transcribe` | What is said in a recording. Body: a 16 kHz mono 16-bit WAV, 2 minutes at most. Answers `{"text": "…"}` (empty if nothing was said). Uses the speech model from Settings; nothing is saved |
 | `POST /libraries` | Start a library |
 | `GET /libraries` | All libraries, newest first, without clips |
 | `GET /libraries/{id}?wait=30` | One library with its banks |

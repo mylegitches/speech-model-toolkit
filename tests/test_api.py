@@ -206,3 +206,32 @@ def test_carries_on_after_a_restart(spoken, monkeypatch, tmp_path):
         assert ("model:/a", "One.", 100) not in spoken
 
     lib.asyncio.run(run())
+
+
+def recording(rate=16000, channels=1, frames=1600):
+    out = io.BytesIO()
+    with wave.open(out, "wb") as f:
+        f.setnchannels(channels), f.setsampwidth(2), f.setframerate(rate)
+        f.writeframes(b"\x01\x02" * frames * channels)
+    return out.getvalue()
+
+
+def test_a_recording_becomes_text(client, monkeypatch):
+    heard = []
+
+    async def transcribe(pcm, model, language):
+        heard.append((len(pcm), model, language))
+        return "Join my team."
+
+    monkeypatch.setattr(api.stt, "transcribe", transcribe)
+    monkeypatch.setattr(api.settings_store, "load", lambda: {"speech": {"sttModel": "base.en", "language": "auto"}})
+    reply = client.post("/api/v1/transcribe", content=recording())
+    assert (reply.status_code, reply.json()) == (200, {"text": "Join my team."})
+    assert client.post("/api/v1/transcribe", content=recording(frames=0)).json() == {"text": ""}
+    assert heard == [(3200, "base.en", "auto")]
+
+
+@pytest.mark.parametrize("body", [b"", b"not audio", recording(rate=48000), recording(channels=2), bytes(5_000_000)])
+def test_other_recordings_are_refused(client, body):
+    reply = client.post("/api/v1/transcribe", content=body)
+    assert reply.status_code == 400 and "recording" in reply.text

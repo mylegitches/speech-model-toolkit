@@ -5,16 +5,18 @@ There's no sign-in, like the rest of the toolkit: don't put it on the internet w
 """
 
 import asyncio
+import io
 import json
 import os
 import tempfile
 import time
+import wave
 import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Union
 from urllib.parse import quote
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
@@ -22,10 +24,13 @@ from starlette.background import BackgroundTask
 from .. import errors
 from ..create import agent
 from ..create.main import MAX_TEXT
+from ..lab import stt
+from ..settings import store as settings_store
 from ..voice import main as voice_app
 from .libraries import FINISHED, Libraries, characters, pick
 
 PREFIX = "/api/v1"
+MAX_SPEECH_SECONDS = 120
 libraries = Libraries(voice_app.DATA_DIR.parent / "libraries")
 
 app = FastAPI(title="SpeechModelToolkit API", version="1",
@@ -73,6 +78,34 @@ async def list_voices() -> List[Dict[str, Any]]:
     voices = await asyncio.to_thread(characters)
     everyone = agent.everything(voices)
     return [{**{k: v[k] for k in ("name", "label", "group", "language")}, "inAll": v in everyone} for v in voices]
+
+
+def _speech(wav: bytes) -> bytes:
+    """The samples of a recording in the one format Whisper is given: 16 kHz mono 16-bit."""
+    try:
+        with wave.open(io.BytesIO(wav), "rb") as file:
+            shape = (file.getframerate(), file.getnchannels(), file.getsampwidth())
+            pcm = file.readframes(file.getnframes())
+    except (wave.Error, EOFError):
+        raise ValueError("Send the recording as a WAV file") from None
+    if shape != (16000, 1, 2):
+        raise ValueError("Send the recording as 16,000 Hz mono 16-bit WAV")
+    return pcm
+
+
+@app.post("/transcribe", openapi_extra={"requestBody": {"required": True, "content": {
+    "audio/wav": {"schema": {"type": "string", "format": "binary"}}}}})
+async def transcribe(request: Request) -> Dict[str, str]:
+    """What is said in a recording: a 16 kHz mono 16-bit WAV of up to 2 minutes as the request
+    body. Uses the speech model and language from Settings. Nothing is saved."""
+    wav = bytearray()
+    async for chunk in request.stream():
+        wav += chunk
+        if len(wav) > MAX_SPEECH_SECONDS * 32000 + 4096:
+            raise ValueError(f"The recording is too long ({MAX_SPEECH_SECONDS // 60} minutes at most)")
+    pcm = _speech(bytes(wav))
+    speech = settings_store.load()["speech"]
+    return {"text": await stt.transcribe(pcm, speech["sttModel"], speech["language"]) if pcm else ""}
 
 
 @app.post("/libraries", status_code=202)
