@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create · SpeechModelToolkit</title>
+  <script>if (window.self !== window.top) document.documentElement.classList.add("embedded");</script>
+  <link rel="icon" href="../static/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../static/theme.css" />
+  <link rel="stylesheet" href="static/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Create</h1>
+      <p class="subtitle">Type something, hear it in any voice, download the clip.</p>
+    </header>
+
+    <section class="card">
+      <form id="speak-form">
+        <div class="grid">
+          <label>Voice
+            <select id="voice-select"></select>
+          </label>
+          <label id="speaker-field" class="hidden">Speaker
+            <select id="speaker-select"></select>
+          </label>
+          <label id="speed-field">Speed <span class="value" id="speed-value">100%</span>
+            <input id="speed" type="range" min="60" max="130" step="5" value="100" />
+          </label>
+        </div>
+        <label>What should it say?
+          <textarea id="text" rows="5" placeholder="Type anything…"></textarea>
+        </label>
+        <div class="row">
+          <button type="submit" id="speak-btn" class="btn btn--primary btn--big">▶ Speak</button>
+          <span id="status" class="hint" role="status"></span>
+        </div>
+        <p class="hint">Tip: <code>&lt;break time="1s"/&gt;</code> adds a one-second pause.</p>
+      </form>
+    </section>
+
+    <section id="clips-card" class="card hidden">
+      <h2>Clips</h2>
+      <p class="hint">Newest first. Kept until you close or reload the page, so download the ones you want.</p>
+      <div id="clips" class="clips"></div>
+    </section>
+  </div>
+
+  <script src="../static/audio-prefs.js"></script>
+  <script src="static/app.js"></script>
+</body>
+</html>

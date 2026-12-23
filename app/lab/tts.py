@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
+from ..agents.voice_catalog import voice_catalog
 from ..settings import store as settings_store
 from ..voice import main as voice_app
 from . import pauses
@@ -17,6 +18,7 @@ from ..voice.training import download_resumable
 _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_VOICE = "default"
+MODEL_PREFIX = "model:"  # any model in the voice folders, by path (the Create tab)
 DEFAULT_NAME = "en_US-lessac-medium"
 _DEFAULT_URL = (
     "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
@@ -78,6 +80,9 @@ async def model_path(voice_id: str) -> Path:
     if voice_id in ("", DEFAULT_VOICE):
         return await _ensure_default()
 
+    if voice_id.startswith(MODEL_PREFIX):
+        return voice_catalog.resolve_pair(voice_id[len(MODEL_PREFIX):])[0]
+
     if not voice_id.startswith("voice:"):
         raise KeyError(f"Unknown voice {voice_id}")
 
@@ -118,31 +123,39 @@ def _piper_error(path: Path, err: Exception) -> RuntimeError:
     return RuntimeError(f"Piper could not speak with {path.name}: {text.splitlines()[-1] if text else 'unknown error'}")
 
 
-async def speak_events(voice_id: str, events: List[Any], speed: int = 100) -> Tuple[bytes, int]:
+async def speak_events(voice_id: str, events: List[Any], speed: int = 100, speaker: int = 0) -> Tuple[bytes, int]:
     """PCM (16-bit mono) and sample rate of speech and pause events, in one voice."""
     path = await _voice_path(voice_id)
     speed = clamp_speed(speed)
     try:
-        return await voice_app.trainer.synthesize_events(path, events, round(100 / speed, 3) if speed != 100 else None)
+        return await voice_app.trainer.synthesize_events(
+            path, events, round(100 / speed, 3) if speed != 100 else None, speaker)
     except RuntimeError as err:
         raise _piper_error(path, err) from err
 
 
-async def synthesize(voice_id: str, text: str, speed: int = 100, pause_settings: Optional[Dict[str, Any]] = None) -> bytes:
+async def synthesize(voice_id: str, text: str, speed: int = 100, pause_settings: Optional[Dict[str, Any]] = None,
+                     speaker: int = 0) -> bytes:
     """WAV bytes of text spoken by the chosen voice, at speed % of its normal pace, with
     the pauses from Settings (or `pause_settings`) and any <break time="1s"/> tags."""
     cfg = pause_settings if pause_settings is not None else settings_store.load()["pauses"]
     events = pauses.parse(text, cfg)
+    if voice_catalog.is_remote(voice_id):
+        # A Piper server speaks whole texts at its own speed: no inserted pauses
+        from ..agents.tts import tts_service
+        words = " ".join(value for kind, value in events if kind == "speech")
+        return await tts_service.synthesize(words or text, voice_id, voice_id, speaker)
     if not any(kind == "pause" for kind, _ in events):
         # Nothing to insert: Piper speaks the text as it is (tags, if any, already removed)
         text = " ".join(value for _, value in events) or text
         path = await _voice_path(voice_id)
         try:
             speed = clamp_speed(speed)
-            return await voice_app.trainer.synthesize(path, text, round(100 / speed, 3) if speed != 100 else None)
+            return await voice_app.trainer.synthesize(
+                path, text, round(100 / speed, 3) if speed != 100 else None, speaker)
         except RuntimeError as err:
             raise _piper_error(path, err) from err
-    pcm, rate = await speak_events(voice_id, events, speed)
+    pcm, rate = await speak_events(voice_id, events, speed, speaker)
     return _wav(pcm, rate)
 
 

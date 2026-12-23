@@ -4,6 +4,7 @@ One web app for training your own speech models locally, with a tab for each:
 
 - **Wake Word**: type a phrase, then train an [openWakeWord](https://github.com/dscripka/openWakeWord) model (`.onnx` + `.tflite`) and test it live with your microphone.
 - **Voice**: record yourself (or upload a dataset), then train a [Piper](https://github.com/OHF-Voice/piper1-gpl) text-to-speech voice for Home Assistant.
+- **Create**: type anything, hear it in any voice (trained here or added), and download the clip.
 - **Test Lab**: say your wake word and hear your voice answer, optionally with an AI model answering your questions. Or switch on Repeat mode to have it say exactly what you type, set pauses after punctuation (and `<break time="1s"/>` tags), and write multi-character scripts to play or download as one recording.
 - **Voice Room**: characters with your voices and their own personalities talk to each other live through the AI, and you can interrupt by typing or speaking (Characters, Rooms and Live room screens from [voice-agent-freestyle](https://github.com/mylegitches/voice-agent-freestyle)).
 - **Settings**: AI connections, speech recognition and audio devices.
@@ -102,6 +103,10 @@ A voice is made in three tabs, one per stage; each links on to the next, and the
    3. In **Settings → Voice assistants**, pick your voice.
 
 Voices are trained with piper1-gpl, the current Piper, which is what Home Assistant's Piper add-on (`wyoming-piper`) runs.
+
+## Create tab
+
+Pick any voice, type something and press **Speak** (or Ctrl+Enter); each clip stays on the page to replay or **Download** as a `.wav`. The list has the newest version of every voice trained here, every model in `data/agents/models` (including those uploaded in the Voice Room) and the stock voice. `<break time="1s"/>` tags and the pauses set in Test Lab → Pauses apply.
 
 ## Test Lab tab
 

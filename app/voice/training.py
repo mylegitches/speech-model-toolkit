@@ -87,7 +87,7 @@ import json, sys
 from piper import PiperVoice, SynthesisConfig
 request = json.load(sys.stdin)
 voice = PiperVoice.load(request["model"])
-config = SynthesisConfig(length_scale=request.get("length_scale"))
+config = SynthesisConfig(speaker_id=request.get("speaker") or None, length_scale=request.get("length_scale"))
 rate = voice.config.sample_rate
 out = sys.stdout.buffer
 out.write(int(rate).to_bytes(4, "little"))
@@ -589,10 +589,10 @@ class TrainingManager:
         return await self.synthesize(model_paths[0], text, length_scale)
 
     async def synthesize_events(self, model_path: Path, events: List[Any],
-                                length_scale: Optional[float] = None) -> Tuple[bytes, int]:
+                                length_scale: Optional[float] = None, speaker: int = 0) -> Tuple[bytes, int]:
         """Speak a list of ("speech", text) / ("pause", ms) events with one Piper voice,
         loaded once: 16-bit mono PCM and its sample rate (silence inserted at that rate)."""
-        request = json.dumps({"model": str(model_path), "length_scale": length_scale, "events": events})
+        request = json.dumps({"model": str(model_path), "length_scale": length_scale, "speaker": speaker, "events": events})
         proc = await asyncio.create_subprocess_exec(
             self.python, "-c", _EVENTS_SCRIPT,
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
@@ -603,9 +603,11 @@ class TrainingManager:
         rate = int.from_bytes(stdout[:4], "little")
         return stdout[4:], rate
 
-    async def synthesize(self, model_path: Path, text: str, length_scale: Optional[float] = None) -> bytes:
+    async def synthesize(self, model_path: Path, text: str, length_scale: Optional[float] = None,
+                         speaker: int = 0) -> bytes:
         """Synthesize text with any Piper .onnx voice (next to its .onnx.json); returns WAV."""
         speed = ["--length-scale", f"{length_scale:g}"] if length_scale else []
+        who = ["--speaker", str(speaker)] if speaker else []  # voices with several speakers
         proc = await asyncio.create_subprocess_exec(
             self.python,
             "-m",
@@ -613,6 +615,7 @@ class TrainingManager:
             "-m",
             str(model_path),
             *speed,
+            *who,
             "--output-file",
             "-",  # WAV to stdout
             "--",

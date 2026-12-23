@@ -5,6 +5,7 @@
   /wakeword/   wake word trainer (app/wakeword, from easy-wakeword-trainer)
   /voice/      Piper voice trainer (app/voice, from piper-voice-helper)
   /lab/        Test Lab: wake word + voice (+ optional AI) together (app/lab)
+  /create/     Create: type something, hear it in any voice, download it (app/create)
   /settings/   AI connections, speech recognition and audio (app/settings)
 """
 
@@ -22,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import errors
 from .agents import main as agents
+from .create import main as create
 from .lab import main as lab
 from .settings import main as settings
 from .settings import providers
@@ -130,6 +132,7 @@ async def favicon() -> FileResponse:
 
 app.mount("/wakeword", wakeword.app, name="wakeword")
 app.mount("/voice", voice.app, name="voice")
+app.mount("/create", create.app, name="create")
 app.mount("/lab", lab.app, name="lab")
 app.mount("/agents", agents.app, name="agents")
 app.mount("/settings", settings.app, name="settings")

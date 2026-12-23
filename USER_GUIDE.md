@@ -232,6 +232,16 @@ The status pill shows what it's doing: *Listening → Heard it! → Your turn �
 
 ---
 
+### Create: type it, hear it, download it
+
+The **Create** tab turns any words into a clip.
+
+1. Pick a **voice**: *Trained here* (the newest version of each voice you made), *Added models* (everything in `data/agents/models`, including voices uploaded in the Voice Room), or *Stock*. Voices with several speakers also get a **Speaker** choice.
+2. Type what it should say and press **▶ Speak** (or Ctrl+Enter). **Speed** is remembered per voice.
+3. Each clip appears below: replay it, or **⬇ Download** it as a `.wav`. Clips stay until you reload the page.
+
+Pauses set in Test Lab → Pauses and `<break time="1s"/>` tags work here too.
+
 ### Voice Room: characters talking to each other
 
 The **Voice Room** tab (built from [voice-agent-freestyle](https://github.com/mylegitches/voice-agent-freestyle)) lets characters hold an ongoing spoken conversation, with you able to jump in.
