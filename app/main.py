@@ -6,6 +6,7 @@
   /voice/      Piper voice trainer (app/voice, from piper-voice-helper)
   /lab/        Test Lab: wake word + voice (+ optional AI) together (app/lab)
   /create/     Create: type something, hear it in any voice, download it (app/create)
+  /api/v1/     clips for other programs, such as a soundboard (app/api, API.md)
   /settings/   AI connections, speech recognition and audio (app/settings)
 """
 
@@ -23,6 +24,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import errors
 from .agents import main as agents
+from .api import main as api
 from .create import main as create
 from .lab import main as lab
 from .settings import main as settings
@@ -50,6 +52,7 @@ async def lifespan(_app: FastAPI):
     await wakeword.startup()
     await voice.startup()
     await agents.startup()
+    api.libraries.startup()
     device = voice.trainer.device
     _LOGGER.info(
         "SpeechModelToolkit ready. Voice training: %s",
@@ -57,6 +60,7 @@ async def lifespan(_app: FastAPI):
         if device.get("ok") else f"NOT AVAILABLE ({device.get('problem', 'unknown')[:200]})",
     )
     yield
+    await api.libraries.shutdown()
     await agents.shutdown()
 
 
@@ -130,6 +134,7 @@ async def favicon() -> FileResponse:
     return FileResponse(_DIR / "static" / "icon.svg", media_type="image/svg+xml")
 
 
+app.mount(api.PREFIX, api.app, name="api")
 app.mount("/wakeword", wakeword.app, name="wakeword")
 app.mount("/voice", voice.app, name="voice")
 app.mount("/create", create.app, name="create")

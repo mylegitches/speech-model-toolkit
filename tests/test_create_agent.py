@@ -49,8 +49,16 @@ def test_all_voices_means_the_users_own_once_each(ai):
 
 def test_voices_by_number_or_name(ai):
     answers, _ = ai
-    answers.append('Here you go:\n```json\n{"voices": [2, "TonyV4", 2, 99], "sentences": [{"text": "Hi"}]}\n```')
+    answers.append('Here you go:\n```json\n{"voices": [2, "Tony", 2], "sentences": [{"text": "Hi"}]}\n```')
     assert plan()["voices"] == ["b", "a"]
+
+
+def test_a_misspelled_voice_is_asked_for_again(ai):
+    answers, asked = ai
+    answers += ['{"voices": ["tnoyv4", 2], "sentences": ["Hi"]}', '{"voices": [1, 2], "sentences": ["Hi"]}']
+    assert plan()["voices"] == ["a", "b"] and "tnoyv4" in asked[1][0][-1]["content"]
+    answers += ['{"voices": ["nobody", 2], "sentences": ["Hi"]}'] * 2
+    assert plan() == {"voices": ["b"], "sentences": ["Hi"], "note": "Voices not found: nobody."}
 
 
 def test_an_answer_that_isnt_json_is_asked_for_again(ai):
@@ -65,7 +73,7 @@ def test_problems_are_explained(ai, monkeypatch):
     answers += ["no", "still no"]
     with pytest.raises(RuntimeError, match="couldn't be used"):
         plan()
-    answers.append('{"voices": ["nobody"], "sentences": ["Hi"]}')
+    answers += ['{"voices": ["nobody"], "sentences": ["Hi"]}'] * 2
     with pytest.raises(RuntimeError, match="recognize the voices"):
         plan()
     answers.append(agent.providers.ProviderError("API key rejected"))
@@ -74,3 +82,14 @@ def test_problems_are_explained(ai, monkeypatch):
     monkeypatch.setattr(agent.settings_store, "active_connection", lambda settings: None)
     with pytest.raises(RuntimeError, match="AI connection"):
         plan()
+
+
+@pytest.mark.parametrize("request_text, quoted, sorts", [
+    ("Clips about the bar, hotel and pharmacy", "about the bar, hotel and pharmacy", False),
+    ("Say we should rob a bank", "", False),
+    ("Put them in folders by location", "", True),
+    ("Angry and happy lines, a bank for each mood", "a bank for each mood", True),
+    ("Lines about the bar", "a bank for each mood", False),
+])
+def test_when_a_request_asks_to_sort(request_text, quoted, sorts):
+    assert agent._asks_to_sort(request_text, quoted) is sorts

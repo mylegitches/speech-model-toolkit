@@ -108,6 +108,10 @@ Voices are trained with piper1-gpl, the current Piper, which is what Home Assist
 
 Pick any voice, type something and press **Speak** (or Ctrl+Enter); each clip stays on the page to replay or **Download** as a `.wav`. Switch on **Several voices at once** and add more sentences to get a clip of every sentence in every voice, and download them as one `.zip` with a folder per voice. Or use **Ask for clips**: describe what you want ("10 soundboard clips with all voices for…") and the AI connection writes the lines, picks the voices and makes them. The list has the newest version of every voice trained here, every model in `data/agents/models` (including those uploaded in the Voice Room) and the stock voice. `<break time="1s"/>` tags and the pauses set in Test Lab → Pauses apply.
 
+## API for other programs
+
+Other programs on your network, such as a soundboard, can ask for clips in plain words and get WAV files back sorted into banks (by character, or as the request says): `POST /api/v1/libraries`. See [API.md](API.md), or try it at `http://<server>:8765/api/v1/docs`.
+
 ## Test Lab tab
 
 1. **Setup**: pick one of your wake words and a reply voice: any trained voice (its newest export) or the default Piper voice (*en_US-lessac-medium*, downloaded once, ~60 MB).
@@ -167,6 +171,7 @@ data/
     checkpoints/     downloaded pretrained base voices
     speaker-match/   speaker recognition model + sample clips (Auto-detect, speaker detection)
     default-voices/  the Test Lab's default Piper voice
+  libraries/         clips made through the API: <id>/library.json, <id>/<bank>/*.wav
   stt-models/        Whisper models for the Test Lab
 ```
 
@@ -189,6 +194,7 @@ Browser ── /            landing page + tabs (app/static)
         ├─ /wakeword/   wake word UI + API (app/wakeword)
         ├─ /voice/      voice UI + API     (app/voice)
         ├─ /lab/        Test Lab UI + API  (app/lab)
+        ├─ /api/v1/     API for other programs (app/api, API.md)
         └─ /settings/   Settings UI + API  (app/settings)
                  │
          one FastAPI server (uvicorn, port 8765)
